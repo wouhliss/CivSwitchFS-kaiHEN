@@ -13,6 +13,26 @@ const MAX_STAGE_BYTES = 200_000;
 const BOOTSTRAP_ANCHOR = "            let setupFails = 0;";
 const PERSIST_DIR = path.join(ROOT, "persist");
 
+/** Make text files produce the same stage on Windows (CRLF) and Linux (LF). */
+export function normalizeText(text) {
+    return String(text).replace(/\r\n?/g, "\n");
+}
+
+async function readText(filePath) {
+    return normalizeText(await readFile(filePath, "utf8"));
+}
+
+/** Extract the inline decoder from compress_stage.js regardless of checkout line endings. */
+export function extractStageDecoder(source) {
+    const match = normalizeText(source).match(/const DECODER = `([\s\S]*?)`;/);
+
+    if (!match) {
+        throw new Error("Stage decoder not found");
+    }
+
+    return match[1];
+}
+
 export async function buildPersistentImage(options = {}) {
     const debugPayload = options.debugPayload === true;
     const minifyPayload = options.minifyPayload === true;
@@ -29,12 +49,12 @@ export async function buildPersistentImage(options = {}) {
     const outputDir = path.join(ROOT, "dist/persist");
 
     const [core, template, decoderSource, upstreamLicense, localLicense, packageJson] = await Promise.all([
-        readFile(corePath, "utf8"),
+        readText(corePath),
         readFile(templatePath),
-        readFile(decoderPath, "utf8"),
-        readFile(path.join(PERSIST_DIR, "LICENSE"), "utf8"),
-        readFile(path.join(ROOT, "LICENSE"), "utf8"),
-        readFile(path.join(ROOT, "package.json"), "utf8")
+        readText(decoderPath),
+        readText(path.join(PERSIST_DIR, "LICENSE")),
+        readText(path.join(ROOT, "LICENSE")),
+        readText(path.join(ROOT, "package.json"))
     ]);
 
     if (!upstreamLicense.includes("Copyright (c) 2026 Gezine") ||
@@ -42,11 +62,7 @@ export async function buildPersistentImage(options = {}) {
         throw new Error("CivSwitch bootstrap license not recognized");
     }
 
-    const decoderMatch = decoderSource.match(/const DECODER = `([\s\S]*?)`;/);
-
-    if (!decoderMatch) {
-        throw new Error("Stage decoder not found");
-    }
+    const decoder = extractStageDecoder(decoderSource);
 
     const payload = await buildPayload({
         entry: options.chain ? path.join(ROOT, "src/chain.mjs")
@@ -81,7 +97,6 @@ export async function buildPersistentImage(options = {}) {
         throw new Error("Stage compression round-trip failed");
     }
 
-    const decoder = decoderMatch[1];
     const encoded = compressed.toString("base64");
     const decodeExpression = "str(inflate(B64(" + JSON.stringify(encoded) + ")))";
     const stage =
@@ -112,8 +127,8 @@ export async function buildPersistentImage(options = {}) {
         minifyPayload
     };
     const sources = await Promise.all(["save-codec", "save-fs", "installer"].map(name =>
-        readFile(path.join(PERSIST_DIR, name + ".js"), "utf8"))
-    );
+        readText(path.join(PERSIST_DIR, name + ".js"))
+    ));
     const persistCore = `var __cfsPersistCore = {
         sdk_base:sdk_base, read32:read32, read64:read64, read8:read8,
         write32:write32, write8:write8, read_buffer:read_buffer,

@@ -432,6 +432,24 @@ assert.equal(classifyShotVerdict(null), "unreadable");
     assert.equal("SHOT_PLAN_MODE" in base, false, "the plan mode knob is gone");
     assert.equal(base.MARKER_OFFSET_SCHEDULE.length, 0, "the ladder empties the schedule");
 
+    /*
+     * Production now manufactures the two-page run with the anchor geometry and holds exactly
+     * one class-2 page, so every attempt fires the fixed 0x670 shot. The confirmation count
+     * equals the three-attempt budget, so a clean miss retries the same shot instead of
+     * climbing to a longer aim on the anchored run.
+     */
+    assert.deepEqual(base.BURST_PAGE_SCHEDULE, [1], "production holds one class-2 page");
+    assert.equal(base.CLASS_PAGE_BURST_PAGES, 1, "and the attempt holds exactly one");
+    assert.equal(base.LADDER_CONFIRM_SHORTS, 3, "the fixed shot is retried across the budget");
+
+    const shippedRungs = planAimLadder({guardCount: base.LADDER_GUARD_COUNT,
+        maxRunPages: base.LADDER_MAX_RUN_PAGES});
+    const fixedShot = shippedRungs[0];
+
+    assert.equal(fixedShot.runPages, 2, "the anchored shot targets the two-page run");
+    assert.equal(fixedShot.aim, 0x670, "at the fixed 0x670 aim");
+    assert.ok(base.LADDER_CONFIRM_SHORTS <= 3, "the retry budget covers the confirmation count");
+
     const rung = planSafeShots({maxRunPages: 4, maxGuards: 7}).shots[0];
     const composition = planShotComposition({guardCount: rung.guardCount, aim: rung.aim});
     const planned = createFspIdentityConfig({shot: {...rung, ...composition}});

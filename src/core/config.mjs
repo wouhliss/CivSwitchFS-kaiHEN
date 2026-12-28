@@ -277,21 +277,17 @@ var LADDER_MAX_RUN_PAGES = 3;
  * Which rung the first attempt of a run fires.
  *
  * The ladder ships ascending: rung 0 is the shortest aim it can produce (0x670 at eight
- * chunks), rung 1 the calibrated one (0x1670). Starting at 1 skips the short aim. Armed at 0
- * for the N=2 bench (llm/PISTE-AIM-SAFE-N2.md); set it back to 1 for a run meant to hit at the
- * calibrated aim.
+ * chunks), rung 1 the calibrated one (0x1670). The short aim is always fired first so a
+ * two-page run hits immediately and the 0x1670 rung only follows a proven short miss.
  */
 var LADDER_START_RUNG = 0;
 /*
- * Shorts a rung must read before the ladder climbs. Two is the measured minimum: one transient
- * `N=4` attempt was enough to make a one-short proof cross the array.
- *
- * Six for the burst sweep, one per entry: the aim must not advance while a burst entry is still
- * to be fired. `(B, 0x1670)` crosses at `Z = B+2` where `(B, 0x670)` hits, so a climb after five
- * shorts would fire 0x1670 into a proven `B = 5` run. Six confirmations also put the climb past
- * the production budget (`BURST_PAGE_SCHEDULE`).
+ * Shorts a rung must read before the ladder climbs. Production fires the fixed 0x670 shot
+ * with one class-2 page held and the anchor geometry manufactured by the candidate phase; the
+ * confirmation count equals the three-attempt budget so a clean miss retries the same shot
+ * instead of climbing into a longer aim on the manufactured two-page run.
  */
-var LADDER_CONFIRM_SHORTS = 6;
+var LADDER_CONFIRM_SHORTS = 3;
 /*
  * Hold the rung once a hit has been read, even after a short. The hit proves the run size; a
  * later short at the same aim means the layout moved or the attempt was unlucky, and the next
@@ -339,26 +335,13 @@ var BLIND_RESWEEP_ATTEMPTS = 1;
  * Class-2 pages held while the copy wave runs, one entry per attempt, resolved into
  * `CLASS_PAGE_BURST_PAGES`.
  *
- * The copy buffer sits in the free run below the descriptor array, so the aim depends on how
- * many pages that run holds: 0x670 needs two, and a class-2 page taken out of the run shortens
- * it by exactly one (128 cmd-400 objects charge one page, ALLOC-12 and ALLOC-11). The run size
- * has no client counter, so the schedule is a search starting at zero, the cheapest answer.
- *
- *   0  Z = 2   the plain shot, no burst at all
- *   1  Z = 3   one page held, the dominant boot on this build
- *   2  Z = 4   the next size up
- *   3  Z = 5   a boot carrying one page of fragment on top of a three-page run
- *   4  Z = 6   one more page of fragment
- *   5  Z = 7   the widest run the attempt budget reaches; safe to fire because the short at
- *              entry 4 has already proven Z >= 7
- *
- * Every entry fights with the same aim, 0x670. Each entry is paid for by the full short before
- * it: the hit lands at B = Z - 2 and the over-carve at B = Z - 1, so a page charged past a hit
- * writes above the array where neither the readback nor the canary sees it. The attempt loop
- * enforces that rule (`planNextAttemptConfig`): climb on a full short, with a full dose, never
- * after a hit. Empty disarms the feature.
+ * The anchor group in the candidate phase manufactures a three-page free run directly below
+ * the descriptor array; one held class-2 page (128 cmd-400 objects, ALLOC-12/ALLOC-11) splits
+ * the bottom page off that run and leaves exactly the two-page geometry the fixed 0x670 aim
+ * assumes. Every attempt fires the same shot; a clean miss retries it with extra absorber
+ * storages inside the anchor window.
  */
-var BURST_PAGE_SCHEDULE = [0, 1, 2, 3, 4, 5];
+var BURST_PAGE_SCHEDULE = [1];
 
 /**
  * How many consecutive proven shorts a rung needs before the ladder may climb.

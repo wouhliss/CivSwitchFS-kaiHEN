@@ -37,6 +37,8 @@ import {
     inspectCandidateCacheAlias,
     inspectStorageAliasCrossRead,
     installAddressHeader,
+    pickAliasSwapTarget,
+    primeStorageOffsetZero,
     qualifyCacheBucketPeriod
 } from "./cache.mjs";
 
@@ -91,6 +93,8 @@ export function createFspIdentityHelpers(options = {}) {
         inspectStorageAliasCrossRead,
         findCacheAliasPrefix,
         installAddressHeader,
+        pickAliasSwapTarget,
+        primeStorageOffsetZero,
         qualifyCacheBucketPeriod,
         buildPlans,
         rolesForWave,

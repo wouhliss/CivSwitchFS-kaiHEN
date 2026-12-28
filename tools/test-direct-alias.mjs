@@ -347,6 +347,11 @@ const candidate = await prepareCandidateStorage({
     config: {...config, CONTROL_SIZE: 0x4000, ALIAS_OFFSET: 0x1400000},
     helpers: {
         readHexBytes: () => baselineHexes[baselineRead++],
+        primeStorageOffsetZero: () => ({
+            ok: true,
+            error: 0,
+            hex: baselineHexes[0]
+        }),
         captureReadbackBaselines: () => {
             operationOrder.push("readback-baseline-capture");
             return [];
@@ -449,6 +454,11 @@ const deferred = await prepareCandidateStorage({
     helpers: {
         /* The two control reads have to differ, or S13 rejects the candidate outright. */
         readHexBytes: () => baselineHexes[baselineRead++],
+        primeStorageOffsetZero: () => ({
+            ok: true,
+            error: 0,
+            hex: baselineHexes[0]
+        }),
         captureReadbackBaselines: () => {
             deferredBaselines++;
             return [];

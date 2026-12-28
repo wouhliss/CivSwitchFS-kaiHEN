@@ -261,27 +261,25 @@ The aim is derived, not guessed:
 `runPages` is the size of the free run below the array; `carvedPages` and
 `chunkIndex` count what the guards' dose has taken from it. The production
 dose is four guards, eight `0x330` chunks: one page plus three chunks. For
-the two-page run the formula gives `(2 - 1) * 0x1000 - 3 * 0x330 = 0x670`,
-and `0x670` is the only aim production fires.
+the two-page run the formula gives `(2 - 1) * 0x1000 - 3 * 0x330 = 0x670`;
+the three-page run gives `(3 - 1) * 0x1000 - 3 * 0x330 = 0x1670`.
 
-The run size is not known in advance and no client counter reads it, so the
-**burst sweep** searches for it. Each attempt holds `B` class-2 pages out of
-the run, 128 cmd-400 objects per page, and fights with the same aim. The
-schedule is one attempt per entry of `[0, 1, 2, 3, 4, 5]`:
+The run size is not inherited from the boot's heap layout. The candidate
+phase **manufactures** it: an anchor reservation group is opened just before
+the candidate storage so the candidate's class-51 array lands above the anchor
+group's class-13 slab, and the group is closed right after the candidate open
+to return a three-page free block directly below the array. An absorber
+storage consumes the class-51 stock chunks so the candidate takes chunk 0;
+when the absorber carved the slab itself it is closed again before the
+candidate open. Before the first copy wave the payload charges one class-2
+page, which splits the bottom page off that three-page block and leaves
+exactly the two-page run the fixed `0x670` aim assumes.
 
-```
-  B = 0    Z = 2   the plain shot: nothing held, nothing charged
-  B = 1    Z = 3   one page held, the dominant boot on this build
-  B = 2..5         one more page per entry, six attempts in total
-```
-
-A hit lands when the held pages leave exactly a two-page run: `B = Z - 2`.
-A page is charged only after a full short proves the run is one page bigger
-than the entry assumed. The miss earns the page; nothing is guessed. The
-loop never charges a page after a hit: the entry one past it, `B = Z - 1`,
-writes above the array, where neither the readback nor the canary can see
-it. Six full shorts prove a run of at least eight pages, past the attempt
-budget, and the run stops.
+Every attempt fires the same `0x670` shot. A clean miss retries the same shot
+with extra absorber storages inside the anchor window (and a decoy group below
+the anchor) to cover a larger class-51 stock. If the readback is original but
+a primed pin, absorber or primary-storage witness answers aliased at the
+alias offset, the chain continues on that witness instead of failing.
 
 ---
 
@@ -360,18 +358,17 @@ bytes. A bad group is closed and retried with a fresh domain session. One
 measured detail keeps the model honest: the 59 objects are served from
 free `0xD0` chunks that already exist, so the release mostly returns
 chunks to the class free lists, and the run's exact page count is not
-known in advance. That is why the aim is searched, not assumed: the burst
-sweep probes for the run size one page at a time.
+known in advance. That is why the candidate phase manufactures it with the
+anchor group before the copy waves.
 
 The reservations exist only to shape the heap. They are separate IPC
 objects the main thread creates before the wave, and one worker (W9)
 frees during it.
 
-The attempt's burst is the other main-thread lever. Each held page is 128
-cmd-400 objects, opened between the candidate and the copy waves, and
-every page held comes out of the free run below the array. The sweep
-decides how many pages an attempt holds; the reservations shape what is
-left of the run.
+The held class-2 page is the other main-thread lever. Each held page is 128
+cmd-400 objects, opened between the candidate and the copy waves, and takes
+the bottom page off the anchor's three-page block so the run below the array
+is exactly two pages.
 
 ---
 
@@ -604,7 +601,7 @@ checks find no unexpected changes.
   │                                                                     │
   ├─────────────────────────────────────────────────────────────────────┤
   │                                                                     │
-  │  ATTEMPT LOOP (six entries in the burst schedule)                   │
+  │  ATTEMPT LOOP (fixed 0x670 shot, three-attempt budget)              │
   │  ───────────────────────────────────────────────────────────────    │
   │  freeze the game's threads                                          │
   │                                                                     │
@@ -616,13 +613,13 @@ checks find no unexpected changes.
   │  result       → pin handle saved for all future waves               │
   │                                                                     │
   │  OPEN CANDIDATE                                                     │
-  │  OpenContentStorage for the target content                          │
-  │  the candidate's array lands above the pin's pages                  │
-  │  prime slots 1-9 with reads; slot 0 keeps the offset-0 block        │
+  │  anchor group → absorber storage → OpenContentStorage candidate     │
+  │  close anchor: 3-page free block directly below the array           │
+  │  prime candidate slots 1-9; slot 0 keeps the offset-0 block         │
   │                                                                     │
   │  BURST                                                              │
-  │  main thread  → open 128 cmd-400 objects per held page              │
-  │  the schedule entry decides how many pages this attempt holds       │
+  │  main thread  → hold one class-2 page (128 cmd-400 objects)         │
+  │  leaves the two-page run the fixed 0x670 aim assumes                │
   │                                                                     │
   │  COPY WAVES (x7)                                                    │
   │  for each of 7 steps:                                               │
@@ -641,8 +638,8 @@ checks find no unexpected changes.
   │  ALIAS READBACK                                                     │
   │  read 2 MiB at offset 0x1400000                                     │
   │  first bytes must match values primed at offset 0                   │
-  │  hit   → alias confirmed, the burst stays held, discovery begins    │
-  │  short → the next attempt holds one more page                       │
+  │  hit   → alias confirmed, discovery begins                          │
+  │  short → after two confirmed shorts the ladder climbs the aim       │
   │  cross or unreadable → stop the session                             │
   │                                                                     │
   │  DISCOVERY                                                          │
@@ -689,12 +686,11 @@ checks find no unexpected changes.
   │ Allocation order (pin            │  YES   │ Enforced by code         │
   │ before candidate)                │        │ sequence                 │
   ├──────────────────────────────────┼────────┼──────────────────────────┤
-  │ Burst pages held                 │  YES   │ One page per confirmed   │
-  │                                  │        │ full short, never past   │
-  │                                  │        │ a hit                    │
+  │ Burst pages held                 │  YES   │ One class-2 page held    │
+  │                                  │        │ after the anchor group   │
   ├──────────────────────────────────┼────────┼──────────────────────────┤
-  │ Run size below the array         │   NO   │ Drifts between attempts; │
-  │                                  │        │ the sweep probes for it  │
+  │ Run size below the array         │  YES   │ Manufactured by the      │
+  │                                  │        │ anchor + held page       │
   ├──────────────────────────────────┼────────┼──────────────────────────┤
   │ Path buffer landing in the run   │   NO   │ Depends on heap state    │
   │                                  │        │ during the race          │

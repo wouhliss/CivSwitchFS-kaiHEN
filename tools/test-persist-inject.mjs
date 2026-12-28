@@ -6,7 +6,7 @@
  */
 
 import assert from "node:assert/strict";
-import {injectPayload} from "./persist-build.mjs";
+import {extractStageDecoder, injectPayload, normalizeText} from "./persist-build.mjs";
 
 const ANCHOR = "            let setupFails = 0;";
 const core = "before(async function() {" + ANCHOR + "while(true){}})();after";
@@ -25,3 +25,16 @@ assert.equal(injected.split(ANCHOR).length, 2);
 /* The anchor has to be found exactly once: zero or two both refuse the build. */
 assert.throws(() => injectPayload("no anchor here", payload), /anchor is ambiguous/);
 assert.throws(() => injectPayload(core + ANCHOR, payload), /anchor is ambiguous/);
+
+/*
+ * Windows checkouts turn text files into CRLF. The decoder and the generated stage must still
+ * come out byte-identical to the LF build, so CRLF never reaches a literal newline search or
+ * changes the stage hash between Windows and Linux.
+ */
+const lfSource = "const DECODER = `\nfunction B64(){return out;\n}\n`;\n";
+const crlfSource = lfSource.replace(/\n/g, "\r\n");
+
+assert.equal(normalizeText(crlfSource), lfSource);
+assert.equal(extractStageDecoder(crlfSource), extractStageDecoder(lfSource));
+assert.ok(!extractStageDecoder(crlfSource).includes("\r"));
+assert.throws(() => extractStageDecoder("no decoder here"), /Stage decoder not found/);
