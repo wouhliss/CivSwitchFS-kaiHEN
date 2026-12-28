@@ -264,6 +264,12 @@ dose is four guards, eight `0x330` chunks: one page plus three chunks. For
 the two-page run the formula gives `(2 - 1) * 0x1000 - 3 * 0x330 = 0x670`;
 the three-page run gives `(3 - 1) * 0x1000 - 3 * 0x330 = 0x1670`.
 
+Before the first attempt's baseline the payload warms the heap: it opens six
+content storages, reads 16 blocks of `0x4000` from each and closes them, then
+reads the counters twice. Without this the first attempt can start at the pool
+floor (`c3 = 0x4000`), where slab carves are invisible and the anchor geometry
+does not form.
+
 The run size is not inherited from the boot's heap layout. The candidate
 phase **manufactures** it: an anchor reservation group is opened just before
 the candidate storage so the candidate's class-51 array lands above the anchor
