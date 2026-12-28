@@ -21,6 +21,7 @@ import crypto from "node:crypto";
 import {confirmBrickRisk} from "./confirm-brick-risk.mjs";
 import {fileURLToPath} from "node:url";
 import {buildPayload, ROOT} from "./bundle.mjs";
+import {SD_MANIFEST} from "../src/kaihen/sd-manifest.mjs";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 // ROOT is the repo root; the default ship sits NEXT TO the repo
@@ -62,7 +63,8 @@ function usage(code) {
   --no-hbmenu      skip hbmenu.nro
   --no-programs    skip programs/
   --no-stage       skip the SD status probe and staging entirely (files
-                   must already be on the card)
+                   must already be on the card; uses the built-in
+                   kaiHEN 20261201 manifest, so --dir is not needed)
   --probes         also run the TS/SR/SB diagnostics (off by default: their
                    doomed code-opens close the shared loader session copy —
                    fs closes a session when a request errors before its
@@ -331,10 +333,17 @@ async function main() {
         process.exitCode = 1;
         return;
     }
-    // manifestFor resolves the release shape (20261201 sdcard/, the older
-    // flat one, or our SD-shaped layout) and throws if a chain-critical file
-    // is missing.
-    const files = await manifestFor(options);
+    /*
+     * With --no-stage the SD card is authoritative: use the built-in manifest,
+     * so no local kaiHEN release folder is needed. Otherwise manifestFor resolves
+     * the release shape and throws if a chain-critical file is missing.
+     */
+    const files = options.noStage
+        ? Object.entries(SD_MANIFEST).map(([name, item]) => ({
+            name, path: item.path, size: item.size,
+            ...(item.optional ? {optional: true} : {})
+        }))
+        : await manifestFor(options);
     // Part 2 of the split persistent chain: the kaiHEN bundle itself,
     // staged like a ship file at /kaihen/payload.js. src/chain-sd.mjs
     // (the split persist entry) loads and evals it after the promotion.
