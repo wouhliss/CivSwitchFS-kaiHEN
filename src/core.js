@@ -100,6 +100,8 @@ const {
     formatTickHz,
     frameArgSlot,
     freeTrackedAllocations,
+    ipcStorageRead,
+    openContentStorage,
     readAllocationCounters,
     write64,
 } = coreRuntime;
@@ -822,6 +824,60 @@ async function runGuardedPhases(ctx) {
 // ----- Pipeline phases -----
 
 /**
+ * Prime and close content storages before the first attempt's baseline so the page heap and
+ * buffer-manager pool start in the state every sweep attempt leaves behind: open, 16 block
+ * reads of 0x4000 in each, close. No write, no handle kept.
+ */
+async function warmupHeapBeforeAttempt(ctx) {
+    const {config, handles} = ctx;
+    const startedAt = Date.now();
+    const primeBuffer = allocPage(0x1000);
+    let primed = 0;
+    let failed = 0;
+
+    if (!primeBuffer) {
+        await log("HEAP WARMUP: skipped (no prime buffer).");
+        return;
+    }
+
+    for (let storageIndex = 0; storageIndex < config.WARMUP_NEIGHBORS; storageIndex++) {
+        const storageHandle = openContentStorage(handles.rootSession);
+
+        if (!storageHandle) {
+            failed++;
+            break;
+        }
+
+        let primeOk = true;
+
+        for (let blockIndex = 0; blockIndex < config.WARMUP_PRIME_BLOCKS; blockIndex++) {
+            const readResult = ipcStorageRead(storageHandle,
+                                              blockIndex * config.CONTROL_SIZE, 16, primeBuffer);
+
+            if (readResult.error !== 0) {
+                primeOk = false;
+                break;
+            }
+        }
+
+        closeHandle(storageHandle);
+
+        if (!primeOk) {
+            failed++;
+            break;
+        }
+
+        primed++;
+    }
+
+    if (isVerboseLogging()) {
+        await verboseLog("HEAP WARMUP: primed=" + primed + "/" + config.WARMUP_NEIGHBORS +
+            " failed=" + failed + " · blocks=" + config.WARMUP_PRIME_BLOCKS +
+            " · " + (Date.now() - startedAt) + " ms");
+    }
+}
+
+/**
  * S1 to S3 plus the heap baseline: everything an attempt needs before any worker
  * exists. Most failures here return `{ok: false}` and let the caller finish the
  * attempt. The one path that opened a session without cleanup access closes the
@@ -870,6 +926,16 @@ async function prepareFileSystemResources(ctx) {
         await beginCleanupLog(attemptState);
         helpers.cleanup(ctx.handles);
         return {ok: false};
+    }
+
+    if (ctx.runControl?.currentAttempt === 1) {
+        await warmupHeapBeforeAttempt(ctx);
+
+        /*
+         * The first read after the warm-up carries the low watermark left by the priming
+         * reads; the baseline read that follows sees the free the closed storages gave back.
+         */
+        readAllocationCounters(ctx.handles.rootSession, ctx.pktBuf);
     }
 
     ctx.heapBaseline = readAllocationCounters(ctx.handles.rootSession, ctx.pktBuf);

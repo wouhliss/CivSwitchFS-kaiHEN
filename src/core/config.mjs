@@ -994,6 +994,14 @@ export function createFspIdentityConfig({shot = null, attempt = 1} = {}) {
      */
     var WINDOW_SCORE_BYTES = 0x40000;
     var WINDOW_SCORE_STRIDE = 0x10;
+    /*
+     * Pre-attempt heap warm-up. Repeating the release-neighbour gesture (open content
+     * storages, read 16 blocks of 0x4000 in each, close them) before the first attempt's
+     * baseline leaves the allocator and buffer-manager pool in the state every sweep attempt
+     * leaves behind. It writes nothing and leaves no handle behind.
+     */
+    var WARMUP_NEIGHBORS = 6;
+    var WARMUP_PRIME_BLOCKS = 16;
     var CONTROL_SIZE = 0x4000;       // 16 KiB, one cache block
     var ROOT_CAPTURE_SIZE = 0x4D8000;
     var ROOT_CAPTURE_BACK = 0x500000;
@@ -1216,6 +1224,8 @@ export function createFspIdentityConfig({shot = null, attempt = 1} = {}) {
         CACHE_READ_SIZE,
         WINDOW_SCORE_BYTES,
         WINDOW_SCORE_STRIDE,
+        WARMUP_NEIGHBORS,
+        WARMUP_PRIME_BLOCKS,
         CONTROL_SIZE,
         ROOT_CAPTURE_SIZE,
         ROOT_CAPTURE_BACK,
