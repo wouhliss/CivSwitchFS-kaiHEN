@@ -284,10 +284,10 @@ var LADDER_START_RUNG = 0;
 /*
  * Shorts a rung must read before the ladder climbs. Production fires the fixed 0x670 shot
  * with one class-2 page held and the anchor geometry manufactured by the candidate phase; the
- * confirmation count equals the three-attempt budget so a clean miss retries the same shot
+ * confirmation count equals the five-attempt budget so a clean miss retries the same shot
  * instead of climbing into a longer aim on the manufactured two-page run.
  */
-var LADDER_CONFIRM_SHORTS = 3;
+var LADDER_CONFIRM_SHORTS = 5;
 /*
  * Hold the rung once a hit has been read, even after a short. The hit proves the run size; a
  * later short at the same aim means the layout moved or the attempt was unlucky, and the next
@@ -318,7 +318,7 @@ var LADDER_STOP_AFTER_HIT = true;
  * One quota per run, so a boot whose address stage never qualifies cannot replay forever. Zero
  * disarms the replay: a hit then moves to the next schedule entry like any other verdict.
  */
-var HIT_REPLAY_ATTEMPTS = 2;
+var HIT_REPLAY_ATTEMPTS = 3;
 /*
  * Re-sweeps the release search may spend when the first sweep found no candidates at all.
  *
@@ -864,10 +864,12 @@ export function createFspIdentityConfig({shot = null, attempt = 1} = {}) {
      */
     var MAX_ADDRESS_WAVES_PER_STEP = 5;
     /*
-     * Waves one field-copy step may spend. Three covers every accepted copy step seen in the
-     * low-floor runs; the budget has never needed more.
+     * Waves one field-copy step may spend. The timing gates accept about two thirds of copy
+     * waves; three attempts left a step failing on a full boot often enough to waste an
+     * otherwise good alias attempt. Six keeps the same gates and only adds retries, after
+     * the observed three-wave aborts (`margin>=300` / `no-abort`).
      */
-    var MAX_COPY_WAVES_PER_STEP = 3;
+    var MAX_COPY_WAVES_PER_STEP = 6;
     /*
      * Waves the direct path spends qualifying the pin before the candidate exists.
      * Measured at 2 to 3 per attempt, so five leaves room for one unlucky wave

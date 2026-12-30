@@ -607,7 +607,7 @@ checks find no unexpected changes.
   │                                                                     │
   ├─────────────────────────────────────────────────────────────────────┤
   │                                                                     │
-  │  ATTEMPT LOOP (fixed 0x670 shot, three-attempt budget)              │
+  │  ATTEMPT LOOP (fixed 0x670 shot, five-attempt budget)               │
   │  ───────────────────────────────────────────────────────────────    │
   │  freeze the game's threads                                          │
   │                                                                     │

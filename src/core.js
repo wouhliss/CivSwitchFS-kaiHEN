@@ -50,7 +50,8 @@ import {
     formatUnsafeState
 } from "./core/steps/cleanup.mjs";
 import {createFspIdentityHelpers} from "./core/helpers/index.mjs";
-import {canSafelyRetryAttempt, isSafeToRestartAfterFailure} from "./core/helpers/safety-verdict.mjs";
+import {canSafelyRetryAttempt, isSafeToRestartAfterFailure, isStockRescueMiss}
+    from "./core/helpers/safety-verdict.mjs";
 import {runPromotionStep} from "./core/steps/promotion.mjs";
 import {releaseClassPageBursts} from "./core/helpers/class-page.mjs";
 import {
@@ -109,8 +110,12 @@ const {
 /*
  * Attempts a production run may spend. The anchor geometry makes every attempt fire the same
  * fixed 0x670 shot; clean misses spend the stock-rescue attempts on extra absorbers.
+ *
+ * Five attempts match the autoloader 1.7.5 hardening: the timing gates accept most waves, so a
+ * boot whose heap misses needs the retry budget, and a clean miss on a carved absorber retries
+ * the normal placement instead of spending a rescue.
  */
-const BASE_ATTEMPTS = 3;
+const BASE_ATTEMPTS = 5;
 const RETRY_PAUSE_MS = 100;
 
 /* Extra absorber storages a rescue attempt may open inside the anchor window. */
@@ -499,17 +504,20 @@ async function runAttemptLoop({defaultTimingConfig, runControl, runTotals}) {
                 await log("Stock rescue: clean miss with no witness aliased; the next attempt opens " +
                     nextExtras + " extra absorber storage(s) inside the anchor window and holds a decoy group below the anchor.");
             }
+        } else if (result.aliasReadbackState === "original" && result.absorberCarved === true) {
+            /*
+             * The absorber carved chunk 0, then normal mode closed it so the candidate took
+             * that chunk. Keeping it open on a rescue retry would move the candidate array
+             * away from the 0x670 landing spot, so a clean miss on this geometry must retry
+             * the same normal placement instead of arming absorber extras.
+             */
+            if (Number(runControl.stockRescueExtras) > 0) {
+                runControl.stockRescueExtras = 0;
+            }
         }
 
         await waitMs(RETRY_PAUSE_MS);
     }
-}
-
-/** A clean miss whose witnesses stayed unchanged can be a class-51 stock outside the handled range. */
-function isStockRescueMiss(result) {
-    return result.aliasReadbackState === "original" &&
-        result.aliasReadbackMiss === "total" &&
-        !result.aliasSwapTarget;
 }
 
 function accumulateRunTotals(runTotals, result) {
@@ -1179,6 +1187,7 @@ async function prepareCandidatePhase(ctx) {
         });
 
         ctx.absorber = absorber;
+        ctx.attemptState.absorberCarved = absorber.carved === true;
         handles.absorberHandle = absorber.handle || 0;
 
         if (absorber.handle) {
@@ -3410,6 +3419,7 @@ function createAttemptState() {
         pinPrimeHex: null,
         storagePrimeHex: null,
         absorberPrimeHex: null,
+        absorberCarved: null,
         absorberWitnesses: [],
         extraAbsorberWitnesses: [],
         anchorGroups: 0,
