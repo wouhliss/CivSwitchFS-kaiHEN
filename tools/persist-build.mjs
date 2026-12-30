@@ -57,11 +57,13 @@ export async function buildPersistentImage(options = {}) {
         throw new Error("CivSwitch bootstrap license not recognized");
     }
 
-    const decoderMatch = decoderSource.match(/const DECODER = `([\s\S]*?)`;/);
-
-    if (!decoderMatch) {
-        throw new Error("Stage decoder not found");
-    }
+    const normalizedCore = normalizeText(core);
+    const normalizedDecoderSource = normalizeText(decoderSource);
+    const normalizedSaveCodecSource = normalizeText(saveCodecSource);
+    const normalizedUpstreamLicense = normalizeText(upstreamLicense);
+    const normalizedLocalLicense = normalizeText(localLicense);
+    const normalizedPackageJson = normalizeText(packageJson);
+    const decoderMatch = normalizedDecoderSource.match(/const DECODER = `([\s\S]*?)`;/);
 
     const built = await buildPayload({
         entry: options.chain ? path.join(ROOT, "src/chain.mjs")
@@ -88,7 +90,7 @@ export async function buildPersistentImage(options = {}) {
         payload = minified.code;
     }
 
-    const assembled = injectPayload(core, payload);
+    const assembled = injectPayload(normalizedCore, payload);
 
     /*
      * Keep every outer lexical name visible to the direct eval inside the payload.
@@ -130,8 +132,8 @@ export async function buildPersistentImage(options = {}) {
     const decodeExpression = "str(inflate(Z85(" + JSON.stringify(encoded) + ")))";
     const stage =
         "/*civswitchfs profile=" + PROFILE + "*/\n" +
-        licenseBlock("CivSwitchFS", localLicense) +
-        licenseBlock("CivSwitch", upstreamLicense) +
+        licenseBlock("CivSwitchFS", normalizedLocalLicense) +
+        licenseBlock("CivSwitch", normalizedUpstreamLicense) +
         decoder + "\neval(" + decodeExpression + ");\n";
     const stageBytes = Buffer.from(stage, "ascii");
 
@@ -151,7 +153,7 @@ export async function buildPersistentImage(options = {}) {
 
     const image = {
         profile: PROFILE,
-        version: "civswitchfs-" + JSON.parse(packageJson).version +
+        version: "civswitchfs-" + JSON.parse(normalizedPackageJson).version +
             (options.chain ? "+kaihen" : options.split ? "+kaihen-sd" : ""),
         stage,
         bytes: stageBytes.length,
@@ -162,11 +164,11 @@ export async function buildPersistentImage(options = {}) {
         debugPayload,
         minifyPayload
     };
-    const saveCodec = loadSaveCodec(saveCodecSource);
+    const saveCodec = loadSaveCodec(normalizedSaveCodecSource);
     const save = buildTriggerSave(saveCodec, template, stage, image.hideTriggerText);
     const saveSha256 = sha256Bytes(save);
     const sources = await Promise.all(["save-codec", "save-fs", "installer"].map(name =>
-        readFile(path.join(PERSIST_DIR, name + ".js"), "utf8"))
+        readFile(path.join(PERSIST_DIR, name + ".js"), "utf8").then(normalizeText))
     );
     const persistCore = `var __cfsPersistCore = {
         sdk_base:sdk_base, read32:read32, read64:read64, read8:read8,
@@ -233,8 +235,8 @@ export async function buildPersistentImage(options = {}) {
         writeFile(path.join(outputDir, "save-template.bin"), template),
         writeFile(path.join(outputDir, SAVE_FILE_NAME), save),
         writeFile(path.join(outputDir, "stage-probe.js"), probe, "ascii"),
-        writeFile(path.join(outputDir, "LICENSE-CivSwitchFS.txt"), localLicense),
-        writeFile(path.join(outputDir, "LICENSE-CivSwitch.txt"), upstreamLicense),
+        writeFile(path.join(outputDir, "LICENSE-CivSwitchFS.txt"), normalizedLocalLicense),
+        writeFile(path.join(outputDir, "LICENSE-CivSwitch.txt"), normalizedUpstreamLicense),
         writeFile(path.join(outputDir, "install-image.json"), JSON.stringify(manifest, null, 2) + "\n")
     ]);
     let payloadMode;
@@ -281,10 +283,15 @@ function buildTriggerSave(codec, template, stage, hideTriggerText) {
     return Buffer.from(save);
 }
 
+function normalizeText(text) {
+    // Git on Windows can check text files out with CRLF. Normalize before
+    // splicing them into the ASCII-only persistent stage, whose validator
+    // rejects CR control characters, and before literal-LF searches.
+    return String(text).replace(/\r\n?/g, "\n");
+}
+
 function withZ85Decoder(decoder) {
-    // Git on Windows checks this file out with CRLF; normalize before the
-    // literal LF searches below or the decoder lookup fails.
-    decoder = String(decoder).replace(/\r\n?/g, "\n");
+    decoder = normalizeText(decoder);
     const start = decoder.indexOf("function B64(s){");
     const end = decoder.indexOf("return out;\n}", start);
 
