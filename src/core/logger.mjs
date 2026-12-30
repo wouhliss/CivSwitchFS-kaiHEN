@@ -78,3 +78,18 @@ export async function verboseLog(message) {
 
     await log(message);
 }
+
+/**
+ * Developer detail that is emitted even after the verbose switch is restored, such as the
+ * deferred per-wave timing tables flushed once the run has finished.
+ *
+ * @param {string} message Line to write.
+ * @returns {Promise<void>} Resolves with the paced write.
+ */
+export function debugLog(message) {
+    if (!message) {
+        return Promise.resolve();
+    }
+
+    return log(message);
+}

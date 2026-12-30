@@ -1,10 +1,6 @@
-/*
- * Pure calculations for signed cache headers and address plans, exposed as
- * CachePlan.
- *
- * These helpers only build plans: no IPC, no memory read. They use the helpers of
- * core/analysis/bytes.js (AnalysisBytes).
- */
+// Pure signed-cache-header and address-plan calculations.
+// Depends on: core/analysis/bytes.js (AnalysisBytes).
+// API: CachePlan. These helpers build plans only; they perform no IPC or reads.
 
 var CachePlan = (function() {
     var DEFAULTS = {
@@ -40,9 +36,7 @@ var CachePlan = (function() {
 
 
     /**
-     * Find a negative signed offset whose bytes satisfy the path and UTF-8
-     * constraints.
-     *
+     * Find a negative signed offset whose bytes satisfy path and UTF-8 constraints.
      * @returns {{offset: bigint, bytes: number[]} | null} Encoded value, or null when no encoding fits.
      */
     function encodeSignedCacheOffset(bias, bucketCount, deadline, options) {
@@ -156,9 +150,7 @@ var CachePlan = (function() {
 
 
     /**
-     * Build the cache-header bytes that map an IStorage read onto `target`, then
-     * validate them.
-     *
+     * Build and validate the cache-header bytes that map an IStorage read to `target`.
      * @returns {object} Validated mapping plan, including the encoded cache-header bytes.
      */
     function buildSignedCachePlan(target, storageSize, cycle, options) {
@@ -230,11 +222,8 @@ var CachePlan = (function() {
     }
 
     /**
-     * Extend a verified target mapping downward by a prefix aligned on the cache
-     * cycle.
-     *
-     * The lower window comes back as a proposal, and callers verify it before they
-     * rely on it.
+     * Extend a verified target mapping downward by a cache-cycle-aligned prefix.
+     * The returned lower window is a proposal; callers must verify it before relying on it.
      */
     function buildLowerWindowPlan(target, storageSize, cycle, pointers,
                                   options) {

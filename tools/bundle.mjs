@@ -54,8 +54,7 @@ export const CORE_FILES = [
     "ipc/scratch.js",
     "wave/reservation.js",
     "wave/orchestration.js",
-    "wave/diagnostics.js",
-    "ipc/socket.js"
+    "wave/diagnostics.js"
 ];
 
 export async function buildPayload({

@@ -1,4 +1,4 @@
-// Frame layout and result reader shared with the raw worker frames that threads.js builds.
+// Shared layout and result reader for raw worker frames built in threads.js.
 
 const FRAME_STEP = 0x140;
 const FRAME_RESULT = 0x800;
@@ -13,7 +13,7 @@ function _frameGetArg(call, k) {
     return (a === undefined || a === null) ? 0n : BigInt(a);
 }
 
-// Read step i's result out of a frame: a BigInt, or SENTINEL when the step has not finished.
+// Read the result of step i from a frame (BigInt, or SENTINEL if not done)
 function readFrameResult(frame, i) {
     return read64(frame + BigInt(FRAME_RESULT + i * 8));
 }

@@ -1,8 +1,6 @@
-/*
- * Byte-array analysis helpers for the payload bundle, exposed as AnalysisBytes.
- *
- * Nothing here touches memory, IPC or the log.
- */
+// Byte-array analysis helpers for the payload bundle.
+// This file has no memory, IPC, or logging side effects.
+// API: AnalysisBytes
 
 var AnalysisBytes = (function() {
 
@@ -71,7 +69,7 @@ var AnalysisBytes = (function() {
         return out;
     }
 
-    // Advance the small UTF-8 validator state: [continuationCount, low, high].
+    // Advance a small UTF-8 validator state: [continuationCount, low, high].
     function utf8Step(state, byte) {
         var remaining = state[0], low = state[1], high = state[2];
 

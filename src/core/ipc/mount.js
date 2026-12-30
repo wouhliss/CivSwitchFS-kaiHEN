@@ -1,13 +1,9 @@
 // Inspect the SDK mount table for a mounted filesystem handle.
 
-// ----- Mount table access -----
+// -- Mount table access --------------------------------------------
 
-/*
- * Walk the SDK mount table and pull out the session handle plus the domain object
- * id.
- *
- * Returns { handle, objId }, or null on failure.
- */
+// Walk the SDK mount table to extract session handle + domain object ID.
+// Returns { handle, objId } or null on failure.
 function getMountHandle(name) {
     const nameBuf = allocRawTracked(16);
     writeStr(nameBuf, name);
@@ -29,9 +25,8 @@ function getMountHandle(name) {
     return { handle, objId };
 }
 
-// Clone a mount into an owned handle (kaihen donor/save access goes through
-// this). Upstream dropped it as dead code because their tree has no callers
-// — keep it for the chain build.
+// Clone a mount into an owned handle. The kaiHEN donor and cleanup stages
+// read and write the save filesystem through this owned clone.
 function openMount(name) {
     const mount = getMountHandle(name);
 
