@@ -188,8 +188,10 @@ async function saveFileMatches(context, handle, expected) {
 // files are deliberately LEFT at the root of the game's save so the next
 // kaiHEN run reuses them by content (prepareDonor), which skips the create +
 // write + delete commits on the save while the FS endpoint is armed.
-// Set REMOVE_DONOR_FILES to true to restore the old post-launch removal.
-const REMOVE_DONOR_FILES = false;
+// The donor pair is removed after launch: leaving /main and /main.npdm in the
+// save root changes the next core run's fsp-srv baseline, and the next kaiHEN
+// run recaptures them from the RO CodeFS and SD anyway.
+const REMOVE_DONOR_FILES = true;
 
 // Verify the donor files and keep them (after the launch). Verification
 // goes through a FRESH clone of the mounted save (reference donor-cleanup):
