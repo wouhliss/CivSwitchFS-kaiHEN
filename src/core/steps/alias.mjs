@@ -61,25 +61,6 @@ export async function openPrePinConditioning({config, pktBuf, rootSession}) {
     return {ok: true, skipped: false, groups, before, after};
 }
 
-/*
- * The pin mini-wave starts W9 100 us after W6 (W6 at 300 us, W9 at 400 us): canaryEnd stays
- * anchored to the commit's end while pinEnd moves 700 us earlier, adding that much slack to
- * the pin window. Only the pin frames carry the short stagger; copy frames keep the full-wave
- * delay from config.roleDelays.
- */
-const PIN_W9_START_DELAY_NS = 400000;
-
-/** Patch the SLEEP argument of W9's first step in the raw wave frame. */
-function setW9StartDelay(waveData, delayNs) {
-    const frame = waveData?.frames?.[9];
-
-    if (!frame) {
-        throw new Error("the W9 raw frame is missing");
-    }
-
-    write64(frameArgSlot(frame.frame, frame.count, 1, 0), BigInt(delayNs));
-}
-
 // ----- Candidate geometry: anchor, absorber, candidate storage (S13) -----
 
 /**
@@ -533,18 +514,9 @@ export async function installDirectPin({
 
         const pinRoles = Array.isArray(config.PIN_WORKER_ROLES) && config.PIN_WORKER_ROLES.length
             ? config.PIN_WORKER_ROLES : config.workerRoles;
-        const fullW9DelayNs = Number.isSafeInteger(config.roleDelays?.[9])
-            ? config.roleDelays[9] : 1000000;
-        setW9StartDelay(waveData, PIN_W9_START_DELAY_NS);
-        let wave;
-
-        try {
-            wave = executeWave(waveData.frames, rawScheduling,
-                               workerResources, gates, sendIndices,
-                               pinRoles);
-        } finally {
-            setW9StartDelay(waveData, fullW9DelayNs);
-        }
+        const wave = executeWave(waveData.frames, rawScheduling,
+                                 workerResources, gates, sendIndices,
+                                 pinRoles);
 
         if (wave.started === pinRoles.length) {
             wavesStarted++;

@@ -728,14 +728,7 @@ export function createFspIdentityConfig({shot = null, attempt = 1} = {}) {
 
     var SLOT_SIZE = 0x800;
     var WAVE_READ_SIZE = 0x10000;    // 64 KiB IStorage::Read per wave
-    /*
-     * The 3 MiB dirty write keeps the W0 commit in flight while the canary's 0x5A0 path
-     * lookup brackets the pin open (measured: 6/6 pin hits; 1 MiB shrinks the pin window).
-     * Larger writes slow every wave without making the timing deterministic, and a fast save
-     * backend can still return the canary before the pin ends. The regime drain cycles keep
-     * the 7 MiB size.
-     */
-    var DIRTY_FILE_SIZE = 0x300000;  // 3 MiB dirty write (1 MiB measured too small)
+    var DIRTY_FILE_SIZE = 0x700000;  // 7 MiB dirty write (1 MiB headroom under BC save cap)
     /* Blocks one content-cache read covers. Counter 3 moves in these units. */
     var CACHE_BLOCK_BYTES = 0x4000;
     /*
@@ -779,9 +772,8 @@ export function createFspIdentityConfig({shot = null, attempt = 1} = {}) {
      */
     var REGIME_DRAIN_MAX_CYCLES = 8;
     /*
-     * Dirty file size per cycle: the gate cycles keep the measured 7 MiB scale while the
-     * attempt's dirty write runs at 3 MiB, with 5 MiB of headroom under the BC save cap and
-     * a commit of its own before the next cycle.
+     * Dirty file size per cycle: the same 7 MiB scale as DIRTY_FILE_SIZE, with 1 MiB of
+     * headroom under the BC save cap, flushed by its own commit before the next cycle.
      */
     var REGIME_DRAIN_FILE_BYTES = 0x700000;
 
@@ -1037,13 +1029,7 @@ export function createFspIdentityConfig({shot = null, attempt = 1} = {}) {
      * overlap; DirectorySaveDataFileSystem does not, because m_accessor_mutex
      * serialises it. Without the spread there is no race to win.
      */
-    /*
-     * Copy-wave start delays. W6 and W9 start 700 us earlier than the original calibration
-     * (W6 at 300 us, W9 at 1 ms) while keeping their 700 us stagger so the pre-release probe
-     * still sees the canary's 0x600 chunk; the guards are gated on W9's release and gain
-     * 700 us of copy margin against the unchanged bottleneck read (W1 at 300 us).
-     */
-    var roleDelays = [0, 300000, 350000, 450000, 550000, 650000, 300000, 1200000, 1300000, 1000000];
+    var roleDelays = [0, 300000, 350000, 450000, 550000, 650000, 1000000, 1200000, 1300000, 1700000];
     /*
      * Guard dose: the number of RenameFile requests the wave holds in flight before the
      * trigger. A guard sends one request with two 0x300-byte paths; the module allocates a
