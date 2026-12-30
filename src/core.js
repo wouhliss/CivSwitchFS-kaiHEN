@@ -936,15 +936,19 @@ async function prepareFileSystemResources(ctx) {
         return {ok: false};
     }
 
-    if (ctx.runControl?.currentAttempt === 1) {
-        await warmupHeapBeforeAttempt(ctx);
+    /*
+     * Warm the heap before every attempt, not only the first: after a failed attempt the
+     * closed handles leave class-51 stock behind, so retries otherwise start at a different
+     * baseline (pin flat, candidate -24p) where the anchor geometry cannot form. The warm-up
+     * writes nothing and keeps no handle open.
+     */
+    await warmupHeapBeforeAttempt(ctx);
 
-        /*
-         * The first read after the warm-up carries the low watermark left by the priming
-         * reads; the baseline read that follows sees the free the closed storages gave back.
-         */
-        readAllocationCounters(ctx.handles.rootSession, ctx.pktBuf);
-    }
+    /*
+     * The first read after the warm-up carries the low watermark left by the priming
+     * reads; the baseline read that follows sees the free the closed storages gave back.
+     */
+    readAllocationCounters(ctx.handles.rootSession, ctx.pktBuf);
 
     ctx.heapBaseline = readAllocationCounters(ctx.handles.rootSession, ctx.pktBuf);
     ctx.attemptState.baselineVector = ctx.heapBaseline;
